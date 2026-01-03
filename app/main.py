@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import get_settings
+from app.api.v1.router import api_router
 
 settings = get_settings()
 
@@ -34,6 +35,5 @@ async def health():
     return {"status": "healthy"}
 
 
-# Include routers (will be added in subsequent tasks)
-# from app.api.v1.router import api_router
-# app.include_router(api_router, prefix="/api/v1")
+# Include API v1 routes
+app.include_router(api_router, prefix="/api")
