@@ -1,0 +1,42 @@
+from sqlalchemy import Column, String, Date, Enum, Text, Numeric, ForeignKey
+from sqlalchemy.orm import relationship
+from app.core.database import Base
+from app.models.base import TimestampMixin
+import enum
+
+
+class EmployeeRole(str, enum.Enum):
+    ADMIN = "admin"
+    HR = "hr"
+    EMPLOYEE = "employee"
+
+
+class Employee(Base, TimestampMixin):
+    __tablename__ = "employees"
+
+    id = Column(String(36), primary_key=True)  # Clerk user ID
+    email = Column(String(255), unique=True, nullable=False, index=True)
+    employee_id = Column(String(50), unique=True, nullable=False, index=True)
+
+    # Personal Info
+    first_name = Column(String(100), nullable=False)
+    last_name = Column(String(100), nullable=False)
+    date_of_birth = Column(Date)
+    phone = Column(String(20))
+    address = Column(Text)
+    profile_picture_url = Column(String(500))
+
+    # Job Info
+    role = Column(Enum(EmployeeRole), default=EmployeeRole.EMPLOYEE, nullable=False)
+    department = Column(String(100))
+    designation = Column(String(100))
+    joining_date = Column(Date, nullable=False)
+
+    # Relationships
+    attendances = relationship("Attendance", back_populates="employee", cascade="all, delete-orphan")
+    leave_requests = relationship("LeaveRequest", back_populates="employee", cascade="all, delete-orphan")
+    payroll = relationship("Payroll", back_populates="employee", uselist=False, cascade="all, delete-orphan")
+
+    @property
+    def full_name(self) -> str:
+        return f"{self.first_name} {self.last_name}"
