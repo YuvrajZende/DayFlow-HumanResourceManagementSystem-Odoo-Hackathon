@@ -1,5 +1,5 @@
 from datetime import date
-from sqlalchemy import Column, String, Date, Numeric, ForeignKey
+from sqlalchemy import Column, String, Date, Numeric, ForeignKey, Integer
 from sqlalchemy.orm import relationship
 from app.core.database import Base
 from app.models.base import TimestampMixin
@@ -9,7 +9,7 @@ class Payroll(Base, TimestampMixin):
     __tablename__ = "payrolls"
 
     id = Column(String(36), primary_key=True)
-    employee_id = Column(String(36), ForeignKey("employees.id", ondelete="CASCADE"), nullable=False, unique=True)
+    employee_id = Column(Integer, ForeignKey("employees.id", ondelete="CASCADE"), nullable=False, unique=True)
 
     # Salary structure
     basic_salary = Column(Numeric(12, 2), nullable=False)

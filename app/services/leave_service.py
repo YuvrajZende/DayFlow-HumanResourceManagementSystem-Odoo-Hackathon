@@ -3,9 +3,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, and_, func
 from fastapi import HTTPException, status
 import uuid
+import logging
 
 from app.models.leave import LeaveRequest, LeaveType, LeaveStatus
 from app.schemas.leave import LeaveRequestCreate, LeaveRequestUpdate
+
+logger = logging.getLogger(__name__)
 
 
 class LeaveService:
@@ -13,8 +16,11 @@ class LeaveService:
 
     @staticmethod
     async def get_by_id(db: AsyncSession, leave_id: str) -> LeaveRequest | None:
+        from sqlalchemy.orm import selectinload
         result = await db.execute(
-            select(LeaveRequest).where(LeaveRequest.id == leave_id)
+            select(LeaveRequest)
+            .options(selectinload(LeaveRequest.employee))
+            .where(LeaveRequest.id == leave_id)
         )
         return result.scalar_one_or_none()
 
@@ -24,7 +30,8 @@ class LeaveService:
         employee_id: str,
         status_filter: LeaveStatus | None = None
     ) -> list[LeaveRequest]:
-        query = select(LeaveRequest).where(LeaveRequest.employee_id == employee_id)
+        from sqlalchemy.orm import selectinload
+        query = select(LeaveRequest).options(selectinload(LeaveRequest.employee)).where(LeaveRequest.employee_id == employee_id)
 
         if status_filter:
             query = query.where(LeaveRequest.status == status_filter)
@@ -41,13 +48,14 @@ class LeaveService:
         skip: int = 0,
         limit: int = 100
     ) -> tuple[list[LeaveRequest], int]:
-        query = select(LeaveRequest)
+        from sqlalchemy.orm import selectinload
+        query = select(LeaveRequest).options(selectinload(LeaveRequest.employee))
 
         if status_filter:
             query = query.where(LeaveRequest.status == status_filter)
 
         # Get total count
-        count_query = select(func.count()).select_from(query.subquery())
+        count_query = select(func.count()).select_from(select(LeaveRequest).subquery())
         count_result = await db.execute(count_query)
         total = count_result.scalar() or 0
 
@@ -87,8 +95,15 @@ class LeaveService:
 
         db.add(leave_request)
         await db.flush()
-        await db.refresh(leave_request)
-        return leave_request
+        
+        # Reload with employee relationship
+        from sqlalchemy.orm import selectinload
+        result = await db.execute(
+            select(LeaveRequest)
+            .options(selectinload(LeaveRequest.employee))
+            .where(LeaveRequest.id == leave_request.id)
+        )
+        return result.scalar_one()
 
     @staticmethod
     async def update_request(
@@ -125,8 +140,15 @@ class LeaveService:
             leave.rejection_reason = data.rejection_reason
 
         await db.flush()
-        await db.refresh(leave)
-        return leave
+        
+        # Reload with employee relationship
+        from sqlalchemy.orm import selectinload
+        result = await db.execute(
+            select(LeaveRequest)
+            .options(selectinload(LeaveRequest.employee))
+            .where(LeaveRequest.id == leave.id)
+        )
+        return result.scalar_one()
 
     @staticmethod
     async def delete_request(db: AsyncSession, leave_id: str, employee_id: str) -> None:

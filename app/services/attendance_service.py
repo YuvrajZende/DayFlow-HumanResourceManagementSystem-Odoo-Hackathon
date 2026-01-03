@@ -1,11 +1,14 @@
 from datetime import date, datetime, time, timedelta
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, and_
+from sqlalchemy import select, and_, func
 from fastapi import HTTPException, status
 import uuid
+import logging
 
 from app.models.attendance import Attendance, AttendanceStatus
 from app.schemas.attendance import AttendanceCreate, AttendanceCheckIn, AttendanceCheckOut
+
+logger = logging.getLogger(__name__)
 
 
 class AttendanceService:
@@ -14,8 +17,11 @@ class AttendanceService:
     @staticmethod
     async def get_by_id(db: AsyncSession, attendance_id: str) -> Attendance | None:
         """Get attendance by ID"""
+        from sqlalchemy.orm import selectinload
         result = await db.execute(
-            select(Attendance).where(Attendance.id == attendance_id)
+            select(Attendance)
+            .options(selectinload(Attendance.employee))
+            .where(Attendance.id == attendance_id)
         )
         return result.scalar_one_or_none()
 
@@ -27,8 +33,10 @@ class AttendanceService:
         end_date: date
     ) -> list[Attendance]:
         """Get attendance records for an employee within date range"""
+        from sqlalchemy.orm import selectinload
         result = await db.execute(
             select(Attendance)
+            .options(selectinload(Attendance.employee))
             .where(
                 and_(
                     Attendance.employee_id == employee_id,
@@ -49,29 +57,34 @@ class AttendanceService:
         limit: int = 100
     ) -> tuple[list[Attendance], int]:
         """Get all attendance records with date range filter and pagination"""
+        from sqlalchemy.orm import selectinload
         result = await db.execute(
             select(Attendance)
+            .options(selectinload(Attendance.employee))  # Eagerly load employee
             .where(
                 and_(
                     Attendance.date >= start_date,
                     Attendance.date <= end_date
                 )
             )
+            .order_by(Attendance.date.desc())
             .offset(skip)
             .limit(limit)
         )
         attendances = list(result.scalars().all())
 
-        # Count total
+        # Count total (efficient)
         count_result = await db.execute(
-            select(Attendance).where(
-                and_(
-                    Attendance.date >= start_date,
-                    Attendance.date <= end_date
-                )
+            select(func.count()).select_from(
+                select(Attendance).where(
+                    and_(
+                        Attendance.date >= start_date,
+                        Attendance.date <= end_date
+                    )
+                ).subquery()
             )
         )
-        total = len(count_result.scalars().all())
+        total = count_result.scalar() or 0
 
         return attendances, total
 
@@ -114,8 +127,15 @@ class AttendanceService:
 
         db.add(attendance)
         await db.flush()
-        await db.refresh(attendance)
-        return attendance
+        
+        # Reload with employee relationship
+        from sqlalchemy.orm import selectinload
+        result = await db.execute(
+            select(Attendance)
+            .options(selectinload(Attendance.employee))
+            .where(Attendance.id == attendance.id)
+        )
+        return result.scalar_one()
 
     @staticmethod
     async def check_out(
@@ -168,8 +188,15 @@ class AttendanceService:
 
         attendance.check_out_time = check_out_time
         await db.flush()
-        await db.refresh(attendance)
-        return attendance
+        
+        # Reload with employee relationship
+        from sqlalchemy.orm import selectinload
+        result = await db.execute(
+            select(Attendance)
+            .options(selectinload(Attendance.employee))
+            .where(Attendance.id == attendance.id)
+        )
+        return result.scalar_one()
 
     @staticmethod
     async def create_attendance(

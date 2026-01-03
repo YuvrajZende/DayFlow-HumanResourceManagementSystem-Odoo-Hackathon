@@ -8,6 +8,7 @@ from sqlalchemy.pool import StaticPool
 from app.main import app
 from app.core.database import Base, get_db
 from app.core.config import get_settings
+from app.core.security import get_current_user, verify_auth_token
 
 settings = get_settings()
 
@@ -51,17 +52,25 @@ async def db_session():
 
 
 @pytest.fixture(scope="function")
-async def client(db_session: AsyncSession):
+async def client(db_session: AsyncSession, mock_user):
     """
     Fixture that provides an async HTTP client for testing API endpoints.
 
-    Overrides the get_db dependency to use the test database session.
+    Overrides the get_db and authentication dependencies.
     """
     async def override_get_db():
         yield db_session
 
-    # Override the database dependency
+    async def override_get_current_user():
+        return mock_user
+
+    async def override_verify_auth_token():
+        return {"sub": mock_user["user_id"], "email": mock_user["email"], "role": mock_user["role"]}
+
+    # Override dependencies
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_current_user] = override_get_current_user
+    app.dependency_overrides[verify_auth_token] = override_verify_auth_token
 
     # Create async test client
     async with AsyncClient(
@@ -79,13 +88,33 @@ def mock_user():
     """
     Fixture that provides a mock user for authentication testing.
 
-    Returns a dictionary with user details simulating a Clerk JWT payload.
+    Returns a dictionary with user details simulating an Auth.js JWT payload.
     """
     return {
         "user_id": "test-user-123",
         "email": "test@example.com",
         "role": "admin"
     }
+
+
+@pytest.fixture(scope="function")
+async def unauthenticated_client(db_session: AsyncSession):
+    """
+    Fixture that provides an async HTTP client WITHOUT auth override.
+    Used for testing authentication requirements.
+    """
+    async def override_get_db():
+        yield db_session
+
+    app.dependency_overrides[get_db] = override_get_db
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app),
+        base_url="http://test"
+    ) as ac:
+        yield ac
+
+    app.dependency_overrides.clear()
 
 
 @pytest.fixture
@@ -110,3 +139,30 @@ def mock_hr_user():
         "email": "hr@example.com",
         "role": "hr"
     }
+
+
+@pytest.fixture(scope="function")
+async def employee_client(db_session: AsyncSession, mock_employee_user):
+    """
+    Fixture that provides an async HTTP client with employee role.
+    """
+    async def override_get_db():
+        yield db_session
+
+    async def override_get_current_user():
+        return mock_employee_user
+
+    async def override_verify_auth_token():
+        return {"sub": mock_employee_user["user_id"], "email": mock_employee_user["email"], "role": mock_employee_user["role"]}
+
+    app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_current_user] = override_get_current_user
+    app.dependency_overrides[verify_auth_token] = override_verify_auth_token
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app),
+        base_url="http://test"
+    ) as ac:
+        yield ac
+
+    app.dependency_overrides.clear()

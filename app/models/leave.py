@@ -1,5 +1,5 @@
 from datetime import date
-from sqlalchemy import Column, String, Date, Text, Enum, ForeignKey
+from sqlalchemy import Column, String, Date, Text, Enum, ForeignKey, Integer
 from sqlalchemy.orm import relationship
 from app.core.database import Base
 from app.models.base import TimestampMixin
@@ -22,7 +22,7 @@ class LeaveRequest(Base, TimestampMixin):
     __tablename__ = "leave_requests"
 
     id = Column(String(36), primary_key=True)
-    employee_id = Column(String(36), ForeignKey("employees.id", ondelete="CASCADE"), nullable=False)
+    employee_id = Column(Integer, ForeignKey("employees.id", ondelete="CASCADE"), nullable=False)
     leave_type = Column(Enum(LeaveType), nullable=False)
     start_date = Column(Date, nullable=False)
     end_date = Column(Date, nullable=False)
@@ -31,7 +31,7 @@ class LeaveRequest(Base, TimestampMixin):
     rejection_reason = Column(Text)
 
     # Approval tracking
-    approved_by = Column(String(36), ForeignKey("employees.id", ondelete="SET NULL"))
+    approved_by = Column(Integer, ForeignKey("employees.id", ondelete="SET NULL"))
     approved_at = Column(Date)
 
     # Relationships

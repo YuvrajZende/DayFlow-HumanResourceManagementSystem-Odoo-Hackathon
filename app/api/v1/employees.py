@@ -53,7 +53,7 @@ async def get_my_profile(
     return employee
 
 
-@router.put("/me", response_model=EmployeeResponse)
+@router.patch("/me", response_model=EmployeeResponse)
 async def update_my_profile(
     data: EmployeeUpdate,
     db: AsyncSession = Depends(get_db),

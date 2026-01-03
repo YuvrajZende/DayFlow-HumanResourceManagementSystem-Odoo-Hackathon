@@ -1,5 +1,5 @@
 from datetime import date, datetime, time
-from sqlalchemy import Column, String, Date, DateTime, Time, Enum, ForeignKey, UniqueConstraint
+from sqlalchemy import Column, String, Date, DateTime, Time, Enum, ForeignKey, UniqueConstraint, Integer
 from sqlalchemy.orm import relationship
 from app.core.database import Base
 from app.models.base import TimestampMixin
@@ -17,7 +17,7 @@ class Attendance(Base, TimestampMixin):
     __tablename__ = "attendances"
 
     id = Column(String(36), primary_key=True)
-    employee_id = Column(String(36), ForeignKey("employees.id", ondelete="CASCADE"), nullable=False)
+    employee_id = Column(Integer, ForeignKey("employees.id", ondelete="CASCADE"), nullable=False)
     date = Column(Date, nullable=False, index=True)
     status = Column(Enum(AttendanceStatus), default=AttendanceStatus.PRESENT, nullable=False)
 

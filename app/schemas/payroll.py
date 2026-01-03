@@ -24,7 +24,7 @@ class PayrollBase(BaseModel):
 
 
 class PayrollCreate(PayrollBase):
-    employee_id: str
+    employee_id: int
 
     @property
     def net_salary(self) -> float:
@@ -41,12 +41,12 @@ class PayrollResponse(PayrollBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: str
-    employee_id: str
+    employee_id: int
     net_salary: float
 
 
 class EmployeePayrollResponse(BaseModel):
     """Payroll info for a single employee"""
-    employee_id: str
+    employee_id: int
     employee_name: str
     payroll: PayrollResponse

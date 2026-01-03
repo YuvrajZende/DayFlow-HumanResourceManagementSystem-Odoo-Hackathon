@@ -1,11 +1,14 @@
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, func
 from fastapi import HTTPException, status
 from decimal import Decimal
 import uuid
+import logging
 
 from app.models.payroll import Payroll
 from app.schemas.payroll import PayrollCreate, PayrollUpdate
+
+logger = logging.getLogger(__name__)
 
 
 class PayrollService:
@@ -50,9 +53,9 @@ class PayrollService:
         )
         payrolls = list(result.scalars().all())
 
-        # Get total count
-        count_result = await db.execute(select(Payroll))
-        total = len(count_result.scalars().all())
+        # Get total count (efficient)
+        count_result = await db.execute(select(func.count()).select_from(Payroll))
+        total = count_result.scalar() or 0
 
         return payrolls, total
 

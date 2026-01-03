@@ -1,20 +1,29 @@
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
 from fastapi import HTTPException, status
 from typing import Optional
 import uuid
+import logging
 
 from app.models.employee import Employee, EmployeeRole
 from app.schemas.employee import EmployeeCreate, EmployeeUpdate, EmployeeAdminUpdate
+
+logger = logging.getLogger(__name__)
 
 
 class EmployeeService:
     """Business logic for employee operations"""
 
     @staticmethod
-    async def get_by_id(db: AsyncSession, employee_id: str) -> Optional[Employee]:
-        """Get employee by Clerk user ID"""
+    async def get_by_id(db: AsyncSession, employee_id: int | str) -> Optional[Employee]:
+        """Get employee by DB ID (integer)"""
+        # Convert to int if string is passed
+        if isinstance(employee_id, str):
+            try:
+                employee_id = int(employee_id)
+            except ValueError:
+                return None
         result = await db.execute(select(Employee).where(Employee.id == employee_id))
         return result.scalar_one_or_none()
 
@@ -44,9 +53,9 @@ class EmployeeService:
         )
         employees = result.scalars().all()
 
-        # Get total count
-        count_result = await db.execute(select(Employee))
-        total = len(count_result.scalars().all())
+        # Get total count (efficient)
+        count_result = await db.execute(select(func.count()).select_from(Employee))
+        total = count_result.scalar() or 0
 
         return list(employees), total
 

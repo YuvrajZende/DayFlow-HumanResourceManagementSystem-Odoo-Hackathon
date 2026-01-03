@@ -1,0 +1,8 @@
+{
+  "name": "Dayflow HRMS",
+  "description": "A clean, minimal Human Resource Management System for digitizing and streamlining core HR operations including attendance, leave, and payroll.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}
